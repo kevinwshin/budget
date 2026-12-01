@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { groupByBudgetTag, useData } from '../data';
 import { useNav } from '../nav';
-import { addMonths, lastMonths, monthLabel, monthShort } from '../dates';
+import { addMonths, lastMonths, monthLabel, monthOf, monthShort, today } from '../dates';
 import { balancesAtMonthEnd, kindTotal, monthFlows } from '../ledger';
 import { formatMoney } from '../money';
 import { HBars, Line } from '../components/charts';
 import { count } from '../ui';
 import type { Envelope, Id } from '../types';
 
-type Report = 'month' | 'spending' | 'ivs' | 'inv' | 'accounts';
+type Report = 'month' | 'spending' | 'ivs' | 'share' | 'inv' | 'accounts';
 const REPORTS: [Report, string][] = [
-  ['month', 'Month'], ['spending', 'Spending'],['ivs', 'Income vs spending'], ['inv', 'Investments'], ['accounts', 'Accounts'],
+  ['month', 'Month'], ['spending', 'Spending'],['ivs', 'Income vs spending'], ['share', 'Share of income'], ['inv', 'Investments'], ['accounts', 'Accounts'],
 ];
 
 export function ReportsScreen() {
@@ -22,6 +22,7 @@ export function ReportsScreen() {
   const [excluded, setExcluded] = useState<Set<Id>>(() => new Set());
   const include = (id: Id) => inAcct(d.env(id)) && !excluded.has(id);
   const months = lastMonths(nav.month, 6);
+  const year = nav.month.slice(0, 4);
   const pool = d.envelopes.filter((e) => inAcct(e) && e.type !== 'income');
 
   let body;
@@ -111,6 +112,51 @@ export function ReportsScreen() {
         </div>
       </div>
     );
+  } else if (report === 'share') {
+    let income = 0;
+    const spent = new Map<Id, number>();
+    for (const t of d.txs) {
+      if (!t.date.startsWith(year) || (t.kind !== 'income' && t.kind !== 'expense')) continue;
+      for (const l of t.lines) {
+        if (!inAcct(d.env(l.envelopeId))) continue;
+        if (t.kind === 'income') income += l.amount;
+        else spent.set(l.envelopeId, (spent.get(l.envelopeId) ?? 0) - l.amount);
+      }
+    }
+    const share = (v: number) => (income > 0 ? `${((v / income) * 100).toFixed(1)}%` : '—');
+    const groups = groupByBudgetTag(d, d.envelopes.filter((e) => (spent.get(e.id) ?? 0) !== 0));
+    const totalSpent = groups.reduce((s, g) => s + g.items.reduce((t, e) => t + (spent.get(e.id) ?? 0), 0), 0);
+    const line = (key: string, label: string, v: number, strong = false) => (
+      <div className="row table-row" key={key} style={strong ? { fontWeight: 600 } : undefined}>
+        <div className="main name sub" style={{ color: 'var(--text)', fontSize: 13 }}>{label}</div>
+        <span className={`c wide num ${v < 0 ? 'neg' : ''}`}>{formatMoney(v)}</span>
+        <span className="c num">{share(v)}</span>
+      </div>
+    );
+    body = (
+      <>
+        <div className="rows" style={{ marginBottom: 12 }}>
+          {line('income', 'Income', income, true)}
+        </div>
+        {groups.length === 0 && <div className="empty">No spending in {year}.</div>}
+        {groups.map((g) => {
+          const sub = g.items.reduce((t, e) => t + (spent.get(e.id) ?? 0), 0);
+          return (
+            <div className="group" key={g.tag.id}>
+              <div className="ghead"><span>{g.tag.name}</span><span>{share(sub)}</span></div>
+              <div className="rows">{g.items.map((e) => line(e.id, e.name, spent.get(e.id) ?? 0))}</div>
+            </div>
+          );
+        })}
+        {groups.length > 0 && (
+          <div className="rows" style={{ marginTop: 12 }}>
+            {line('total', 'Total spent', totalSpent, true)}
+            {line('left', 'Not spent', income - totalSpent, true)}
+          </div>
+        )}
+        <div className="note" style={{ marginTop: 10 }}>Spent counts expenses only. Transfers between envelopes and value updates are not spending. Share is spent divided by income in {year}.</div>
+      </>
+    );
   } else if (report === 'inv') {
     const inv = groupByBudgetTag(d, pool.filter((e) => e.type === 'investment')).flatMap((g) => g.items);
     body = inv.length ? inv.map((e) => (
@@ -154,9 +200,12 @@ export function ReportsScreen() {
           {REPORTS.map(([k, l]) => <button key={k} className={`chip ${report === k ? 'on' : ''}`} onClick={() => setReport(k)}>{l}</button>)}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
-          <button className="iconbtn" aria-label="Previous month" onClick={() => nav.setMonth(addMonths(nav.month, -1))}>‹</button>
-          <div style={{ flex: 1, textAlign: 'center', fontWeight: 600 }}>{report === 'ivs' || report === 'inv' ? `6 months to ${monthLabel(nav.month)}` : monthLabel(nav.month)}</div>
-          <button className="iconbtn" aria-label="Next month" onClick={() => nav.setMonth(addMonths(nav.month, 1))}>›</button>
+          <button className="iconbtn" aria-label={report === 'share' ? 'Previous year' : 'Previous month'} onClick={() => nav.setMonth(addMonths(nav.month, report === 'share' ? -12 : -1))}>‹</button>
+          <div style={{ flex: 1, textAlign: 'center', fontWeight: 600 }}>
+            {report === 'share' ? (year === monthOf(today()).slice(0, 4) ? `${year} to date` : year)
+              : report === 'ivs' || report === 'inv' ? `6 months to ${monthLabel(nav.month)}` : monthLabel(nav.month)}
+          </div>
+          <button className="iconbtn" aria-label={report === 'share' ? 'Next year' : 'Next month'} onClick={() => nav.setMonth(addMonths(nav.month, report === 'share' ? 12 : 1))}>›</button>
         </div>
         {body}
       </div>

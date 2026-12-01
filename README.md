@@ -16,7 +16,8 @@ server and no account.
   one-to-one, one-to-many, many-to-one, or many-to-many, entered in dollars or as percentages of a
   total. Investment envelopes take value updates. Balance adjustments exist for rare corrections.
 - **Reports.** The month's in and out for each envelope, spending by budget tag, income compared
-  with spending, investment value history, and account totals, each filterable by account tag.
+  with spending, each envelope's spending as a share of a calendar year's income, investment value
+  history, and account totals, each filterable by account tag.
 - **Backup.** Export and import a JSON file that holds all data and settings. The file starts
   with a format version so later app versions can migrate older files. The app reminds you when
   the last backup is more than 30 days old.
