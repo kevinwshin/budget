@@ -4,7 +4,7 @@ import { useNav } from '../nav';
 import { addMonths, lastMonths, monthLabel, monthOf, monthShort, today } from '../dates';
 import { balancesAtMonthEnd, kindTotal, monthFlows } from '../ledger';
 import { formatMoney } from '../money';
-import { HBars, Line } from '../components/charts';
+import { HBars, Line, Mosaic } from '../components/charts';
 import { count } from '../ui';
 import type { Envelope, Id } from '../types';
 
@@ -135,6 +135,16 @@ export function ReportsScreen() {
     );
     body = (
       <>
+        {groups.length > 0 && income > 0 && (
+          <div className="card">
+            <b>Where {year}'s income went</b>
+            <Mosaic
+              groups={groups.map((g) => ({ id: g.tag.id, name: g.tag.name, items: g.items.map((e) => ({ id: e.id, name: e.name, value: spent.get(e.id) ?? 0 })) }))}
+              rest={{ name: 'Not spent', value: income - totalSpent }} total={income}
+            />
+            <div className="note">Band height is a budget tag's share of income; each block's width is its envelope's part of that tag.</div>
+          </div>
+        )}
         <div className="rows" style={{ marginBottom: 12 }}>
           {line('income', 'Income', income, true)}
         </div>
