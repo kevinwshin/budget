@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useData } from '../data';
 import { useNav } from '../nav';
 import { today } from '../dates';
-import { formatMoney, parseMoney, toInput } from '../money';
+import { formatMoney, parseEntry, toInput } from '../money';
 import { saveTx, validateTx } from '../ops';
 import { fmtPercent, isHundred, parsePercent, percentsFromAmounts, splitByPercent } from '../percent';
-import { BigAmount, EnvelopeSelect, Field, SheetFrame } from '../ui';
+import { BigAmount, EnvelopeSelect, Field, MoneyInput, SheetFrame } from '../ui';
 import type { Id, Transaction } from '../types';
 
 type Kind = 'expense' | 'income';
@@ -29,11 +29,11 @@ export function AddSheet({ kind: initialKind, edit }: { kind: Kind; edit?: Trans
   const [note, setNote] = useState(edit?.note ?? '');
   const [error, setError] = useState<string | null>(null);
 
-  const total = parseMoney(amount) ?? 0;
+  const total = parseEntry(amount) ?? 0;
   // In percent mode each split line is a share of the amount at the top.
   const percents = lines.map((l) => parsePercent(l.text));
   const pctSum = percents.reduce((a, b) => a + b, 0);
-  const lineAmounts = mode === 'percent' ? splitByPercent(total, percents) : lines.map((l) => parseMoney(l.text) ?? 0);
+  const lineAmounts = mode === 'percent' ? splitByPercent(total, percents) : lines.map((l) => parseEntry(l.text) ?? 0);
   const splitSum = lineAmounts.reduce((a, b) => a + b, 0);
 
   // Switching carries the numbers over: amounts become shares of their sum, and back.
@@ -112,7 +112,7 @@ export function AddSheet({ kind: initialKind, edit }: { kind: Kind; edit?: Trans
                   <span className="pctsign">%</span>
                 </>
               ) : (
-                <input className="inp" inputMode="decimal" placeholder="0.00" value={l.text} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+                <MoneyInput className="inp" placeholder="0.00" value={l.text} onChange={(text) => setLines(lines.map((x, j) => (j === i ? { ...x, text } : x)))} />
               )}
               <button className="iconbtn" style={{ width: 32 }} aria-label="Remove line" onClick={() => removeLine(i)}>×</button>
             </div>

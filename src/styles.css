@@ -124,6 +124,10 @@ input, select, textarea { font: inherit; color: var(--text); }
 .splitline { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
 .splitline select { flex: 1; padding: 10px; }
 .splitline input { width: 108px; flex: none; padding: 10px; }
+.moneyfield { position: relative; }
+.splitline .moneyfield { flex: none; }
+.moneyghost { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; white-space: pre; overflow: hidden; border-style: solid; border-color: transparent; color: var(--text); }
+.moneyghost .z { color: var(--muted); }
 .splitline input.pct { width: 72px; text-align: right; }
 .pctsign { color: var(--muted); margin-left: -4px; }
 /* Sits on the sheet's title line; positioned against .sheet, outside the drag zone. */

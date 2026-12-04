@@ -1,7 +1,7 @@
-import { useRef, type PointerEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes, type PointerEvent, type ReactNode } from 'react';
 import { useNav, type Dialog } from './nav';
 import { groupByBudgetTag, useData } from './data';
-import { CURRENCY_SYMBOL, formatMoney } from './money';
+import { CURRENCY_SYMBOL, editEntry, entryDisplay, entryGhost, entryLead, formatMoney } from './money';
 import type { Envelope, Id } from './types';
 
 /** Drag distance, as a share of the sheet's height, past which a release closes the sheet. */
@@ -79,11 +79,57 @@ export function DialogView({ d }: { d: Dialog }) {
   );
 }
 
+/**
+ * A dollar field that shows the decimal point as you type (see parseEntry): typing 2234 shows 22.34,
+ * and after a decimal point the cents not typed yet show as gray zeros. `value` is the text as
+ * typed, which callers parse with parseEntry.
+ */
+export function MoneyInput({ value, onChange, style, ...rest }: { value: string; onChange: (typed: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  const ref = useRef<HTMLInputElement>(null);
+  const lead = entryLead(value);
+  const shown = entryDisplay(value);
+  const ghost = entryGhost(value);
+  const gray = !!(lead || ghost);
+  const end = lead.length + shown.length;
+  const [layer, setLayer] = useState<CSSProperties>({});
+  // The gray zeros are part of the field's text, drawn transparent, so they line up with what was
+  // typed; the layer above repaints that text in two colors and must copy the field's box and font.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !gray) return;
+    const cs = getComputedStyle(el);
+    setLayer({
+      fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, letterSpacing: cs.letterSpacing,
+      paddingLeft: cs.paddingLeft, paddingRight: cs.paddingRight, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom,
+      borderLeftWidth: cs.borderLeftWidth, borderRightWidth: cs.borderRightWidth, borderTopWidth: cs.borderTopWidth, borderBottomWidth: cs.borderBottomWidth,
+      justifyContent: cs.textAlign === 'center' ? 'center' : cs.textAlign === 'right' || cs.textAlign === 'end' ? 'flex-end' : 'flex-start',
+    });
+    if (document.activeElement === el) el.setSelectionRange(end, end);
+  }, [value]);
+  // While gray zeros show, a resting caret stays at the end of the typed text, so a typed digit
+  // always takes the first trailing zero's place, even after a tap on a gray zero.
+  const clampCaret = () => {
+    const el = ref.current;
+    if (el && gray && el.selectionStart === el.selectionEnd && el.selectionStart !== end) el.setSelectionRange(end, end);
+  };
+  return (
+    <div className="moneyfield">
+      <input ref={ref} inputMode="decimal" {...rest} style={gray ? { ...style, color: 'transparent', caretColor: 'var(--text)' } : style}
+        value={lead + shown + ghost} onSelect={clampCaret} onChange={(e) => onChange(editEntry(value, e.target.value))} />
+      {gray && (
+        <div className="moneyghost" style={layer} aria-hidden="true">
+          <span className="z">{lead}</span><span>{shown}</span><span className="z">{ghost}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function BigAmount({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
   return (
     <div className="bigamt">
       <span className="cur">{CURRENCY_SYMBOL}</span>
-      <input inputMode="decimal" placeholder="0.00" value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} />
+      <MoneyInput placeholder="0.00" value={value} autoFocus={autoFocus} onChange={onChange} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useData } from '../data';
 import { useNav } from '../nav';
 import { today } from '../dates';
-import { formatSigned, parseMoney, toInput } from '../money';
+import { formatSigned, parseEntry, toInput } from '../money';
 import { saveTx } from '../ops';
 import { BigAmount, Field, SheetFrame } from '../ui';
 import type { Id } from '../types';
@@ -15,7 +15,7 @@ export function ValueSheet({ envId }: { envId: Id }) {
   const [value, setValue] = useState(toInput(current));
   const [date, setDate] = useState(today());
   const [note, setNote] = useState('');
-  const next = parseMoney(value);
+  const next = parseEntry(value);
   const delta = next === null ? 0 : next - current;
 
   const save = async () => {

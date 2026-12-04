@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useData } from '../data';
 import { useNav, type LineDraft } from '../nav';
 import { today } from '../dates';
-import { formatMoney, parseMoney, toInput } from '../money';
+import { formatMoney, parseEntry, toInput } from '../money';
 import { saveTx } from '../ops';
 import { fmtPercent, isHundred, parsePercent, percentsFromAmounts, splitByPercent } from '../percent';
-import { EnvelopeSelect, Field, SheetFrame } from '../ui';
+import { EnvelopeSelect, Field, MoneyInput, SheetFrame } from '../ui';
 import type { Id, Transaction } from '../types';
 
 type Side = 'from' | 'to';
@@ -37,13 +37,13 @@ export function MoveSheet({ title, from, to, edit }: { title?: string; from: Lin
   const [note, setNote] = useState(edit?.note ?? '');
 
   // Percent mode.
-  const pctTotal = parseMoney(totalText) ?? 0;
+  const pctTotal = parseEntry(totalText) ?? 0;
   const percents = (s: Side) => (sides[s].length === 1 ? [100] : sides[s].map((l) => parsePercent(l.text)));
   const pctSum = (s: Side) => percents(s).reduce((a, b) => a + b, 0);
 
   // Dollar mode.
   const auto: Side | null = sides.from.length === 1 ? 'from' : sides.to.length === 1 ? 'to' : null;
-  const typed = (s: Side) => sides[s].map((l) => parseMoney(l.text) ?? 0);
+  const typed = (s: Side) => sides[s].map((l) => parseEntry(l.text) ?? 0);
 
   const amounts: Record<Side, number[]> = mode === 'percent'
     ? { from: splitByPercent(pctTotal, percents('from')), to: splitByPercent(pctTotal, percents('to')) }
@@ -125,8 +125,9 @@ export function MoveSheet({ title, from, to, edit }: { title?: string; from: Lin
                 <span className="pctsign">%</span>
               </>
             ) : (
-              <input className="inp" inputMode="decimal" placeholder="0.00" readOnly={fixed}
-                value={fixed ? toInput(amounts[s][0]) : l.text} onChange={(e) => update(s, i, { text: e.target.value })} />
+              fixed
+                ? <input className="inp" inputMode="decimal" placeholder="0.00" readOnly value={toInput(amounts[s][0])} />
+                : <MoneyInput className="inp" placeholder="0.00" value={l.text} onChange={(text) => update(s, i, { text })} />
             )}
             {sides[s].length > 1 && (
               <button className="iconbtn" style={{ width: 32 }} aria-label="Remove line" onClick={() => setSides({ ...sides, [s]: sides[s].filter((_, j) => j !== i) })}>×</button>
@@ -148,7 +149,7 @@ export function MoveSheet({ title, from, to, edit }: { title?: string; from: Lin
         <button className={mode === 'percent' ? 'on' : ''} aria-pressed={mode === 'percent'} aria-label="Percent" onClick={() => switchMode('percent')}>%</button>
       </div>
       {mode === 'percent' && (
-        <Field label="Total to transfer"><input inputMode="decimal" placeholder="0.00" value={totalText} onChange={(e) => setTotalText(e.target.value)} /></Field>
+        <Field label="Total to transfer"><MoneyInput placeholder="0.00" value={totalText} onChange={setTotalText} /></Field>
       )}
       {side('from', 'From')}
       <div className="swap">
