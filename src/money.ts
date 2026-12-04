@@ -78,6 +78,10 @@ export function entryLead(typed: string): string {
 export function editEntry(typed: string, edited: string): string {
   const lead = entryLead(typed);
   const ghost = entryGhost(typed);
+  // Only a one-character edit is typing at the caret; anything else, such as a paste over a
+  // selection, replaces the field and may end in zeros that are not the gray ones.
+  const full = lead + entryDisplay(typed) + ghost;
+  if (Math.abs(edited.length - full.length) !== 1) return nextEntry(typed, edited);
   let core = ghost && edited.endsWith(ghost) ? edited.slice(0, -ghost.length) : edited;
   if (lead && core.startsWith(lead)) core = core.slice(lead.length);
   return nextEntry(typed, core);
