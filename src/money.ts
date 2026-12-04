@@ -77,14 +77,15 @@ export function entryLead(typed: string): string {
 /** The typed text after an edit to a dollar field whose text is entryLead, entryDisplay, then entryGhost. */
 export function editEntry(typed: string, edited: string): string {
   const lead = entryLead(typed);
+  const shown = entryDisplay(typed);
   const ghost = entryGhost(typed);
-  // Only a one-character edit is typing at the caret; anything else, such as a paste over a
-  // selection, replaces the field and may end in zeros that are not the gray ones.
-  const full = lead + entryDisplay(typed) + ghost;
-  if (Math.abs(edited.length - full.length) !== 1) return nextEntry(typed, edited);
-  let core = ghost && edited.endsWith(ghost) ? edited.slice(0, -ghost.length) : edited;
-  if (lead && core.startsWith(lead)) core = core.slice(lead.length);
-  return nextEntry(typed, core);
+  // Only an exact keystroke at the caret, one character added after the shown text or its last
+  // character deleted, with the gray parts unchanged, is typing. Anything else, such as a paste
+  // over a selection, replaces the field and may end in zeros that are not the gray ones.
+  const added = edited.length === lead.length + shown.length + 1 + ghost.length && edited.startsWith(lead + shown) && edited.endsWith(ghost);
+  if (added) return nextEntry(typed, edited.slice(lead.length, edited.length - ghost.length));
+  if (edited === lead + shown.slice(0, -1) + ghost) return nextEntry(typed, shown.slice(0, -1));
+  return nextEntry(typed, edited);
 }
 
 export function toInput(minor: number): string {

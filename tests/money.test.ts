@@ -65,7 +65,11 @@ test('a dollar field shows the decimal point and gray zeros while typing and kee
 });
 
 test('pasting an amount over gray zeros reads the pasted amount, not the amount without its last zeros', () => {
-  // After '8.' the field holds 8.00, where the 00 is gray; a select-all and paste replaces all of it.
-  const typed = editEntry('8.', '1200');
-  assert.equal(parseEntry(typed), 1200);
+  // [typed before, pasted over the whole field, stored cents]. After '8.' the field holds 8.00 and
+  // after '8.5' it holds 8.50, where the trailing zeros are gray.
+  const cases: [string, string, number][] = [
+    ['8.', '1200', 1200],
+    ['8.5', '100', 100], // one character shorter than the field, as a keystroke would be
+  ];
+  for (const [typed, pasted, cents] of cases) assert.equal(parseEntry(editEntry(typed, pasted)), cents, `${typed} ← ${pasted}`);
 });
