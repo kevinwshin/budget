@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "icons": "node scripts/make-icons.mjs",
+    "sample-data": "node scripts/make-sample-data.mjs",
     "test": "node --import ./tests/setup.mjs --test tests/*.test.ts"
   },
   "dependencies": {
