@@ -15,9 +15,10 @@ server and no account.
 - **Transactions.** Expenses can be split across envelopes. Transfers between envelopes can be
   one-to-one, one-to-many, many-to-one, or many-to-many, entered in dollars or as percentages of a
   total. Investment envelopes take value updates. Balance adjustments exist for rare corrections.
-- **Reports.** The month's in and out for each envelope, spending by budget tag, income compared
-  with spending, each envelope's spending as a share of a calendar year's income, investment value
-  history, and account totals, each filterable by account tag.
+- **Reports.** Envelope activity (the month's in and out for each envelope), each envelope's
+  spending as a share of a calendar year's total expenses and of that year's income, account
+  totals, income compared with spending, and investment value history, each filterable by account
+  tag. The Reports screen keeps the chosen report and account tag while the app is open.
 - **Backup.** Export and import a JSON file that holds all data and settings. The file starts
   with a format version so later app versions can migrate older files. The app reminds you when
   the last backup is more than 30 days old.
@@ -89,6 +90,13 @@ Check types without building:
 ```bash
 npm run typecheck
 ```
+
+## Sample data
+
+`npm run sample-data` writes `sample-backup.json`, a backup file with made-up envelopes and
+transactions from January 2025 through June 2026. To load it, choose Import in Settings. The import
+replaces all data on the device, so export a backup first if you have real data. The script uses a
+fixed seed, so each run writes the same file.
 
 ## Deploy
 

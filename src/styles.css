@@ -92,6 +92,8 @@ input, select, textarea { font: inherit; color: var(--text); }
 .chip.on { background: var(--primary-soft); border-color: transparent; font-weight: 600; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
 .chips.wrap { flex-wrap: wrap; overflow-x: visible; }
+.reportrow { display: flex; gap: 6px; margin-bottom: 8px; }
+.reportrow .chip { flex: 1 1 auto; justify-content: center; padding: 6px 8px; }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; margin-bottom: 16px; }
 .seg button { flex: 1; border: 0; background: none; padding: 8px; font-weight: 500; }
 .seg button.on { background: var(--primary-soft); font-weight: 700; }

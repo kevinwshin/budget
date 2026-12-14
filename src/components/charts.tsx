@@ -3,36 +3,6 @@ import { formatMoney } from '../money';
 
 const W = 340;
 
-/** Horizontal bars: one row per label, one bar per series inside the row. */
-export function HBars({ rows, colors }: { rows: { label: string; values: number[] }[]; colors: string[] }) {
-  if (!rows.length) return <div className="note">No data for this period.</div>;
-  const max = Math.max(1, ...rows.flatMap((r) => r.values));
-  const barH = 14;
-  const gap = 4;
-  const rowH = rows[0].values.length * (barH + gap) + 8;
-  const labelW = 96;
-  const valueW = 74;
-  return (
-    <svg viewBox={`0 0 ${W} ${rows.length * rowH}`} width="100%">
-      {rows.map((r, i) => (
-        <g key={r.label + i} transform={`translate(0 ${i * rowH})`}>
-          <text x={0} y={(r.values.length * (barH + gap)) / 2 + 3}>{r.label.length > 15 ? r.label.slice(0, 14) + '…' : r.label}</text>
-          {r.values.map((v, k) => {
-            const w = (Math.max(v, 0) / max) * (W - labelW - valueW);
-            const y = k * (barH + gap);
-            return (
-              <g key={k}>
-                <rect x={labelW} y={y} width={Math.max(w, 1)} height={barH} rx={3} fill={colors[k]} />
-                <text x={labelW + w + 4} y={y + 11}>{formatMoney(v)}</text>
-              </g>
-            );
-          })}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 export interface LineSeries {
   /** Shown in the readout; a lone series may leave it out. */
   name?: string;
@@ -95,8 +65,10 @@ export interface MosaicGroup {
  * share of `total`, and each band split left to right into its items, so an item's area is its
  * share of `total`. `rest` is a gray band for the part of the total no group uses.
  */
-export function Mosaic({ groups, rest, total, height = 360 }: {
-  groups: MosaicGroup[]; rest?: { name: string; value: number }; total: number; height?: number;
+export function Mosaic({ groups, rest, total, of = 'income', height = 360 }: {
+  groups: MosaicGroup[]; rest?: { name: string; value: number }; total: number;
+  /** What `total` is, for the readout: a share shows as "12.0% of income". */
+  of?: string; height?: number;
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const bands = groups
@@ -105,8 +77,6 @@ export function Mosaic({ groups, rest, total, height = 360 }: {
   if (rest && rest.value > 0) bands.push({ id: 'rest', name: rest.name, items: [{ id: 'rest', name: rest.name, value: rest.value }], value: rest.value, muted: true });
   const denom = Math.max(total, bands.reduce((s, b) => s + b.value, 0));
   if (denom <= 0) return null;
-  const labelW = 86;
-  const plotW = W - labelW;
   const pct = (v: number) => `${((v / total) * 100).toFixed(1)}%`;
   const fit = (s: string, w: number) => {
     const max = Math.floor((w - 8) / 5.6);
@@ -120,14 +90,14 @@ export function Mosaic({ groups, rest, total, height = 360 }: {
     const h = (b.value / denom) * height;
     const top = y;
     y += h;
-    let x = labelW;
+    let x = 0;
     const cells = b.items.filter((i) => i.value > 0).map((i) => {
-      const w = (i.value / b.value) * plotW;
+      const w = (i.value / b.value) * W;
       const cell = { ...i, x, w };
       x += w;
       if (i.id === chosenId) {
-        readout = b.muted ? `${i.name}: ${formatMoney(i.value)} · ${pct(i.value)} of income`
-          : `${b.name} › ${i.name}: ${formatMoney(i.value)} · ${pct(i.value)} of income`
+        readout = b.muted ? `${i.name}: ${formatMoney(i.value)} · ${pct(i.value)} of ${of}`
+          : `${b.name} › ${i.name}: ${formatMoney(i.value)} · ${pct(i.value)} of ${of}`
             + (b.items.length > 1 ? ` · ${Math.round((i.value / b.value) * 100)}% of ${b.name}` : '');
       }
       return cell;
@@ -140,7 +110,6 @@ export function Mosaic({ groups, rest, total, height = 360 }: {
       <svg viewBox={`0 0 ${W} ${height}`} width="100%">
         {parts.map(({ b, top, h, cells }) => (
           <g key={b.id}>
-            {h >= 11 && <text x={0} y={top + Math.min(h, 22) / 2 + 3.5} style={{ fill: b.muted ? 'var(--muted)' : 'var(--text)' }}>{fit(b.name, labelW)}</text>}
             {cells.map((c) => {
               const on = c.id === chosenId;
               const box = { x: c.x + 1, y: top + 1, w: Math.max(c.w - 2, 0), h: Math.max(h - 2, 0) };

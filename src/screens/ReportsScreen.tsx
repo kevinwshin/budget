@@ -4,20 +4,33 @@ import { useNav } from '../nav';
 import { addMonths, lastMonths, monthLabel, monthOf, monthShort, today } from '../dates';
 import { balancesAtMonthEnd, kindTotal, monthFlows } from '../ledger';
 import { formatMoney } from '../money';
-import { HBars, Line, Mosaic } from '../components/charts';
+import { Line, Mosaic } from '../components/charts';
 import { count } from '../ui';
 import type { Envelope, Id } from '../types';
 
 type Report = 'month' | 'spending' | 'ivs' | 'share' | 'inv' | 'accounts';
-const REPORTS: [Report, string][] = [
-  ['month', 'Month'], ['spending', 'Spending'],['ivs', 'Income vs spending'], ['share', 'Share of income'], ['inv', 'Investments'], ['accounts', 'Accounts'],
+/** Two rows of report buttons, so each row keeps its reports together at any width. */
+const REPORT_ROWS: [Report, string][][] = [
+  [['month', 'Envelope activity'], ['spending', 'Expenses'], ['share', 'Income']],
+  [['accounts', 'Accounts'], ['ivs', 'Income vs spending'], ['inv', 'Investments']],
 ];
+/** Reports that cover a calendar year instead of a month. */
+const YEARLY: Report[] = ['spending', 'share'];
+
+// The screen unmounts when you switch tabs; these keep its choices until the app closes, like the month.
+let lastReport: Report = 'month';
+let lastAcct: Id | 'all' = 'all';
 
 export function ReportsScreen() {
   const d = useData();
   const nav = useNav();
-  const [report, setReport] = useState<Report>('month');
-  const [acct, setAcct] = useState<Id | 'all'>('all');
+  const [report, setReportState] = useState<Report>(lastReport);
+  const [chosenAcct, setAcctState] = useState<Id | 'all'>(lastAcct);
+  const setReport = (r: Report) => { lastReport = r; setReportState(r); };
+  const setAcct = (a: Id | 'all') => { lastAcct = a; setAcctState(a); };
+  // A remembered account tag that was deleted since falls back to all accounts.
+  const acct = chosenAcct === 'all' || d.accountTags.some((a) => a.id === chosenAcct) ? chosenAcct : 'all';
+  const yearly = YEARLY.includes(report);
   const inAcct = (e: Envelope | undefined) => !!e && (acct === 'all' || e.accountTagId === acct);
   const [excluded, setExcluded] = useState<Set<Id>>(() => new Set());
   const include = (id: Id) => inAcct(d.env(id)) && !excluded.has(id);
@@ -51,18 +64,6 @@ export function ReportsScreen() {
         <div className="note" style={{ marginTop: 10 }}>In: transfers in, income, value increases. Out: expenses, transfers out, value decreases.</div>
       </>
     );
-  } else if (report === 'spending') {
-    const byTag = new Map<string, number>();
-    for (const t of d.txs) {
-      if (t.kind !== 'expense' || !t.date.startsWith(nav.month)) continue;
-      for (const l of t.lines) {
-        const e = d.env(l.envelopeId);
-        if (!inAcct(e)) continue;
-        const name = d.budgetTag(e!.budgetTagId)?.name ?? 'Other';
-        byTag.set(name, (byTag.get(name) ?? 0) - l.amount);
-      }
-    }
-    body = <div className="card"><b>Spending by budget tag</b><HBars rows={[...byTag].filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).map(([label, v]) => ({ label, values: [v] }))} colors={['var(--chart-1)']} /></div>;
   } else if (report === 'ivs') {
     const inc = months.map((m) => kindTotal(d.txs, m, 'income', include));
     const spend = months.map((m) => -kindTotal(d.txs, m, 'expense', include) || 0);
@@ -82,7 +83,7 @@ export function ReportsScreen() {
       setExcluded(next);
     };
     body = (
-      <div className="card"><b>Income vs spending</b>
+      <div className="card"><b>Income and spending each month</b>
         <Line labels={months.map(monthShort)} height={200} series={[
           { name: 'Income', values: inc, color: 'var(--chart-1)' },
           { name: 'Spending', values: spend, color: 'var(--chart-2)', dashed: true },
@@ -112,7 +113,8 @@ export function ReportsScreen() {
         </div>
       </div>
     );
-  } else if (report === 'share') {
+  } else if (report === 'share' || report === 'spending') {
+    // Income and Expenses break down the same year of expenses; only the whole they are a share of differs.
     let income = 0;
     const spent = new Map<Id, number>();
     for (const t of d.txs) {
@@ -123,9 +125,11 @@ export function ReportsScreen() {
         else spent.set(l.envelopeId, (spent.get(l.envelopeId) ?? 0) - l.amount);
       }
     }
-    const share = (v: number) => (income > 0 ? `${((v / income) * 100).toFixed(1)}%` : '—');
     const groups = groupByBudgetTag(d, d.envelopes.filter((e) => (spent.get(e.id) ?? 0) !== 0));
     const totalSpent = groups.reduce((s, g) => s + g.items.reduce((t, e) => t + (spent.get(e.id) ?? 0), 0), 0);
+    const ofIncome = report === 'share';
+    const whole = ofIncome ? income : totalSpent;
+    const share = (v: number) => (whole > 0 ? `${((v / whole) * 100).toFixed(1)}%` : '—');
     const line = (key: string, label: string, v: number, strong = false) => (
       <div className="row table-row" key={key} style={strong ? { fontWeight: 600 } : undefined}>
         <div className="main name sub" style={{ color: 'var(--text)', fontSize: 13 }}>{label}</div>
@@ -135,19 +139,21 @@ export function ReportsScreen() {
     );
     body = (
       <>
-        {groups.length > 0 && income > 0 && (
+        {groups.length > 0 && whole > 0 && (
           <div className="card">
-            <b>Where {year}'s income went</b>
+            <b>{ofIncome ? `How ${year}'s income was spent, by budget tag and envelope` : `${year} expenses by budget tag and envelope`}</b>
             <Mosaic
               groups={groups.map((g) => ({ id: g.tag.id, name: g.tag.name, items: g.items.map((e) => ({ id: e.id, name: e.name, value: spent.get(e.id) ?? 0 })) }))}
-              rest={{ name: 'Not spent', value: income - totalSpent }} total={income}
+              rest={ofIncome ? { name: 'Not spent', value: income - totalSpent } : undefined} total={whole} of={ofIncome ? 'income' : 'expenses'}
             />
-            <div className="note">Band height is a budget tag's share of income; each block's width is its envelope's part of that tag.</div>
+            <div className="note">Each band is a budget tag, and its height is the tag's share of {ofIncome ? 'income' : 'expenses'}. Each block's width is its envelope's part of that tag. Tap a block to see its tag.</div>
           </div>
         )}
-        <div className="rows" style={{ marginBottom: 12 }}>
-          {line('income', 'Income', income, true)}
-        </div>
+        {ofIncome && (
+          <div className="rows" style={{ marginBottom: 12 }}>
+            {line('income', 'Income', income, true)}
+          </div>
+        )}
         {groups.length === 0 && <div className="empty">No spending in {year}.</div>}
         {groups.map((g) => {
           const sub = g.items.reduce((t, e) => t + (spent.get(e.id) ?? 0), 0);
@@ -160,17 +166,19 @@ export function ReportsScreen() {
         })}
         {groups.length > 0 && (
           <div className="rows" style={{ marginTop: 12 }}>
-            {line('total', 'Total spent', totalSpent, true)}
-            {line('left', 'Not spent', income - totalSpent, true)}
+            {line('total', ofIncome ? 'Total spent' : 'Total expenses', totalSpent, true)}
+            {ofIncome && line('left', 'Not spent', income - totalSpent, true)}
           </div>
         )}
-        <div className="note" style={{ marginTop: 10 }}>Spent counts expenses only. Transfers between envelopes and value updates are not spending. Share is spent divided by income in {year}.</div>
+        <div className="note" style={{ marginTop: 10 }}>
+          {ofIncome ? 'Spent counts expenses only.' : 'Only expenses count.'} Transfers between envelopes and value updates are not spending. Share is {ofIncome ? 'spent divided by income' : 'each amount divided by total expenses'} in {year}.
+        </div>
       </>
     );
   } else if (report === 'inv') {
     const inv = groupByBudgetTag(d, pool.filter((e) => e.type === 'investment')).flatMap((g) => g.items);
     body = inv.length ? inv.map((e) => (
-      <div className="card" key={e.id}><b>{e.name}</b>
+      <div className="card" key={e.id}><b>{e.name} value at the end of each month</b>
         <Line labels={months.map(monthShort)} height={200} series={[{ values: months.map((m) => balancesAtMonthEnd(d.txs, m).get(e.id) ?? 0), color: 'var(--chart-1)' }]} />
       </div>
     )) : <div className="empty">No investment envelopes.</div>;
@@ -206,16 +214,18 @@ export function ReportsScreen() {
         </select>
       </div>
       <div className="content">
-        <div className="chips wrap">
-          {REPORTS.map(([k, l]) => <button key={k} className={`chip ${report === k ? 'on' : ''}`} onClick={() => setReport(k)}>{l}</button>)}
-        </div>
+        {REPORT_ROWS.map((row, i) => (
+          <div className="reportrow" key={i} style={i === REPORT_ROWS.length - 1 ? { marginBottom: 12 } : undefined}>
+            {row.map(([k, l]) => <button key={k} className={`chip ${report === k ? 'on' : ''}`} onClick={() => setReport(k)}>{l}</button>)}
+          </div>
+        ))}
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
-          <button className="iconbtn" aria-label={report === 'share' ? 'Previous year' : 'Previous month'} onClick={() => nav.setMonth(addMonths(nav.month, report === 'share' ? -12 : -1))}>‹</button>
+          <button className="iconbtn" aria-label={yearly ? 'Previous year' : 'Previous month'} onClick={() => nav.setMonth(addMonths(nav.month, yearly ? -12 : -1))}>‹</button>
           <div style={{ flex: 1, textAlign: 'center', fontWeight: 600 }}>
-            {report === 'share' ? (year === monthOf(today()).slice(0, 4) ? `${year} to date` : year)
+            {yearly ? (year === monthOf(today()).slice(0, 4) ? `${year} to date` : year)
               : report === 'ivs' || report === 'inv' ? `6 months to ${monthLabel(nav.month)}` : monthLabel(nav.month)}
           </div>
-          <button className="iconbtn" aria-label={report === 'share' ? 'Next year' : 'Next month'} onClick={() => nav.setMonth(addMonths(nav.month, report === 'share' ? 12 : 1))}>›</button>
+          <button className="iconbtn" aria-label={yearly ? 'Next year' : 'Next month'} onClick={() => nav.setMonth(addMonths(nav.month, yearly ? 12 : 1))}>›</button>
         </div>
         {body}
       </div>
