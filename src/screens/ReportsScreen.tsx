@@ -141,7 +141,7 @@ export function ReportsScreen() {
       <>
         {groups.length > 0 && whole > 0 && (
           <div className="card">
-            <b>{ofIncome ? `How ${year}'s income was spent, by budget tag and envelope` : `${year} expenses by budget tag and envelope`}</b>
+            <b>{ofIncome ? `How ${year}'s income was allocated` : `How ${year}'s expenses were split`}</b>
             <Mosaic
               groups={groups.map((g) => ({ id: g.tag.id, name: g.tag.name, items: g.items.map((e) => ({ id: e.id, name: e.name, value: spent.get(e.id) ?? 0 })) }))}
               rest={ofIncome ? { name: 'Not spent', value: income - totalSpent } : undefined} total={whole} of={ofIncome ? 'income' : 'expenses'}
